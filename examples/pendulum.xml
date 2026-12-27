@@ -1,0 +1,25 @@
+<mujoco model="Driven pendulum">
+  <compiler angle="radian"/>
+  <option timestep="0.002" integrator="RK4">
+    <flag energy="enable"/>
+  </option>
+  <worldbody>
+    <body name="arm" pos="0 0 1">
+      <joint name="hinge" axis="0 1 0" damping=".06" armature=".01"/>
+      <geom type="capsule" fromto="0 0 0 0 0 -.75" size=".017" mass=".12"/>
+      <geom type="sphere" pos="0 0 -.75" size=".065" mass=".65"/>
+      <site name="tip" pos="0 0 -.75"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="drive" joint="hinge" ctrlrange="-2 2"/>
+  </actuator>
+  <sensor>
+    <jointpos name="angle" joint="hinge"/>
+    <jointvel name="speed" joint="hinge"/>
+    <framepos name="tip" objtype="site" objname="tip"/>
+  </sensor>
+  <keyframe>
+    <key name="release" qpos="1.15"/>
+  </keyframe>
+</mujoco>

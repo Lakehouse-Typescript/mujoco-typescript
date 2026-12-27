@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "paths": {
+      "mujoco-typescript": ["./src/index.ts"],
+      "mujoco-typescript/wasm": ["./src/wasm.ts"]
+    }
+  },
+  "include": ["examples/*.ts"]
+}

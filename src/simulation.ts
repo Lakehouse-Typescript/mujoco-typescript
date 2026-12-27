@@ -1,0 +1,233 @@
+import type { ModelOptions } from "./xml.js";
+import { linearize, type Transition } from "./derivative.js";
+import { MjModel, type ObjectType } from "./model.js";
+import {
+  MjData,
+  mj_getState,
+  mj_setState,
+  mj_resetData,
+  mj_resetDataKeyframe,
+  mj_stateSize,
+  mjtState,
+  type Contact,
+} from "./data.js";
+import { mj_forward, mj_inverse, mj_step } from "./dynamics.js";
+import {
+  mj_jacBody,
+  mj_jacBodyCom,
+  mj_jacGeom,
+  mj_jacSite,
+} from "./kinematics.js";
+import { checkVector, count, type Numbers } from "./math.js";
+
+export type Target = "body" | "com" | "site" | "geom";
+export interface Jacobian {
+  position: Float64Array;
+  rotation: Float64Array;
+}
+export interface Dimensions {
+  readonly nq: number;
+  readonly nv: number;
+  readonly nu: number;
+  readonly nsensordata: number;
+}
+export interface SimulationState {
+  readonly time: number;
+  readonly qpos: Float64Array;
+  readonly qvel: Float64Array;
+  readonly ctrl: Float64Array;
+  readonly sensordata: Float64Array;
+}
+export interface Simulator {
+  readonly model: Dimensions;
+  readonly data: SimulationState;
+  forward(): this;
+  inverse(): this;
+  fork(): Simulator;
+  dispose?(): void;
+  step(steps?: number): this;
+  reset(key?: string | number): this;
+  state(spec?: number): Float64Array;
+  restore(state: Numbers, spec?: number): this;
+  control(values: Numbers): this;
+  contacts(): Contact[];
+  jacobian(kind: Target, key: string | number): Jacobian;
+  id(kind: ObjectType, key: string | number): number;
+  sensor(key: string | number): Float64Array;
+  linearize(eps?: number, centered?: boolean): Transition;
+  massMatrix(): Float64Array;
+}
+export class Simulation implements Simulator {
+  readonly model: MjModel;
+  readonly data: MjData;
+  constructor(source: string | MjModel, options?: ModelOptions) {
+    this.model =
+      typeof source === "string" ? MjModel.fromXML(source, options) : source;
+    this.data = new MjData(this.model);
+    this.forward();
+  }
+  forward() {
+    mj_forward(this.model, this.data);
+    return this;
+  }
+  inverse() {
+    mj_inverse(this.model, this.data);
+    return this;
+  }
+  step(steps = 1) {
+    mj_step(this.model, this.data, steps);
+    return this;
+  }
+  reset(key?: string | number) {
+    if (key === undefined) mj_resetData(this.model, this.data);
+    else mj_resetDataKeyframe(this.model, this.data, key);
+    return this.forward();
+  }
+  id(kind: ObjectType, key: string | number) {
+    return this.model.id(kind, key);
+  }
+  control(values: Numbers) {
+    checkVector(values, this.model.nu, "ctrl");
+    this.data.ctrl.set(values);
+    return this;
+  }
+  sensor(key: string | number) {
+    return this.data.sensor(key).data.slice();
+  }
+  state(spec: number = mjtState.mjSTATE_INTEGRATION) {
+    return mj_getState(
+      this.model,
+      this.data,
+      new Float64Array(mj_stateSize(this.model, spec)),
+      spec,
+    );
+  }
+  restore(state: Numbers, spec: number = mjtState.mjSTATE_INTEGRATION) {
+    mj_setState(this.model, this.data, state, spec);
+    return this.forward();
+  }
+  fork() {
+    return new Simulation(this.model).restore(this.state());
+  }
+  contacts() {
+    return this.data.contact.map((c) => ({
+      ...c,
+      pos: [...c.pos] as typeof c.pos,
+      frame: [...c.frame],
+      force: c.force.slice(),
+      friction: [...c.friction],
+      solref: [...c.solref],
+      solimp: [...c.solimp],
+    }));
+  }
+  linearize(eps = 1e-6, centered = true) {
+    return linearize(this.model, this.data, eps, centered);
+  }
+  massMatrix() {
+    return this.data.massMatrix.slice();
+  }
+  jacobian(kind: Target, key: string | number) {
+    const position = new Float64Array(3 * this.model.nv),
+      rotation = position.slice();
+    const fn = {
+      body: mj_jacBody,
+      com: mj_jacBodyCom,
+      geom: mj_jacGeom,
+      site: mj_jacSite,
+    }[kind];
+    fn(
+      this.model,
+      this.data,
+      position,
+      rotation,
+      this.model.id(kind === "com" ? "body" : kind, key),
+    );
+    return { position, rotation };
+  }
+}
+
+export interface RolloutOptions<S extends Simulator> {
+  steps: number;
+  frameSkip?: number;
+  /** One row per control interval. A callback can use feedback from the preceding sample. */
+  controls?: Numbers | ((sim: S, index: number) => Numbers);
+  /** Restore the starting integration state on return or failure. Defaults to true. */
+  preserve?: boolean;
+}
+export interface Trajectory {
+  time: Float64Array;
+  qpos: Float64Array;
+  qvel: Float64Array;
+  ctrl: Float64Array;
+  sensordata: Float64Array;
+}
+
+/** Copy a rollout into equal-length fields for data frames and numerical analysis.
+ * With controls, each row describes the state at the start of its control interval.
+ */
+export function trajectoryColumns(
+  trace: Trajectory,
+  { includeControls = false }: { includeControls?: boolean } = {},
+): Record<string, Float64Array> {
+  const samples = trace.time.length;
+  if (!samples) throw new RangeError("Expected an initial observation");
+  const rows = includeControls ? samples - 1 : samples;
+  const columns: Record<string, Float64Array> = { time: trace.time.slice(0, rows) };
+  function extract(name: string, data: Float64Array, count: number) {
+    if (data.length === 0) return;
+    const width = data.length / count;
+    if (!Number.isSafeInteger(width))
+      throw new RangeError("Incomplete trajectory field: " + name);
+    for (let i = 0; i < width; i++) {
+      const values = new Float64Array(rows);
+      for (let j = 0; j < rows; j++) values[j] = data[j * width + i];
+      columns[name + i] = values;
+    }
+  }
+  extract("qpos", trace.qpos, samples);
+  extract("qvel", trace.qvel, samples);
+  extract("sensordata", trace.sensordata, samples);
+  if (includeControls) extract("ctrl", trace.ctrl, samples - 1);
+  return columns;
+}
+
+export function rollout<S extends Simulator>(
+  sim: S,
+  options: RolloutOptions<S>,
+): Trajectory {
+  const n = count(options.steps),
+    skip = count(options.frameSkip ?? 1, "frameSkip"),
+    controls = options.controls;
+  if (!skip) throw new RangeError("frameSkip must be positive");
+  const { nq, nv, nu, nsensordata } = sim.model;
+  const values = typeof controls === "function" ? undefined : controls;
+  if (values !== undefined) checkVector(values, n * nu, "controls");
+  const time = new Float64Array(n + 1),
+    qpos = new Float64Array((n + 1) * nq),
+    qvel = new Float64Array((n + 1) * nv),
+    ctrl =
+      values === undefined
+        ? new Float64Array(n * nu)
+        : Float64Array.from(values),
+    sensordata = new Float64Array((n + 1) * nsensordata);
+  const saved = options.preserve === false ? undefined : sim.state();
+  try {
+    for (let i = 0; i <= n; i++) {
+      sim.forward();
+      const d = sim.data;
+      time[i] = d.time;
+      qpos.set(d.qpos, i * nq);
+      qvel.set(d.qvel, i * nv);
+      sensordata.set(d.sensordata, i * nsensordata);
+      if (i === n) break;
+      if (values !== undefined)
+        sim.control(ctrl.subarray(i * nu, (i + 1) * nu));
+      else if (typeof controls === "function") sim.control(controls(sim, i));
+      ctrl.set(sim.data.ctrl, i * nu);
+      sim.step(skip);
+    }
+    return { time, qpos, qvel, ctrl, sensordata };
+  } finally {
+    if (saved) sim.restore(saved);
+  }
+}

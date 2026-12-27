@@ -1,0 +1,78 @@
+{
+  "name": "mujoco-typescript",
+  "version": "0.1.0",
+  "description": "Simulate articulated rigid bodies from MJCF, run control trajectories and inspect contacts in TypeScript.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./wasm": {
+      "types": "./dist/wasm.d.ts",
+      "default": "./dist/wasm.js"
+    },
+    "./errors": {
+      "types": "./dist/error-catalog.d.ts",
+      "default": "./dist/error-catalog.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "mujoco-ts": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "examples",
+    "LICENSE",
+    "NOTICE",
+    "FEATURES.md",
+    "reference/README.md"
+  ],
+  "keywords": [
+    "mujoco",
+    "mjcf",
+    "robotics",
+    "physics",
+    "simulation",
+    "typescript"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"require('node:fs').chmodSync('dist/cli.js', 0o755)\"",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.examples.json",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "demo": "npm run build && node examples/pendulum.mjs",
+    "prepack": "npm run build",
+    "format": "prettier --write src examples/*.mjs examples/*.ts examples/*.html scripts/*.mjs test/*.mjs reference/*.mjs package.json tsconfig*.json",
+    "viewer": "npm run build && node scripts/viewer.mjs",
+    "demo:humanoid": "npm run build && node examples/humanoid.mjs",
+    "demo:wasm": "npm run build && node examples/wasm.mjs",
+    "coverage": "npm run build && node --experimental-test-coverage --test-coverage-include=\"dist/*.js\" --test test/*.test.mjs",
+    "build:plugins": "node scripts/build-plugins.mjs",
+    "reference:gallery": "npm run build && node reference/gallery.mjs",
+    "reference:sweep": "npm run build && node reference/sweep.mjs",
+    "viewer:offline": "npm run build && node scripts/offline-viewer.mjs"
+  },
+  "peerDependencies": {
+    "@mujoco/mujoco": ">=4.2"
+  },
+  "peerDependenciesMeta": {
+    "@mujoco/mujoco": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@mujoco/mujoco": ">=4.2",
+    "@types/node": ">=20",
+    "esbuild": ">=0.21",
+    "prettier": ">=3",
+    "typescript": ">=5.9"
+  }
+}
