@@ -2,6 +2,14 @@
   "name": "mujoco-typescript",
   "version": "0.1.0",
   "description": "Simulate articulated rigid bodies from MJCF, run control trajectories and inspect contacts in TypeScript.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lakehouse-Typescript/mujoco-typescript.git"
+  },
+  "homepage": "https://github.com/Lakehouse-Typescript/mujoco-typescript",
+  "bugs": {
+    "url": "https://github.com/Lakehouse-Typescript/mujoco-typescript/issues"
+  },
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,

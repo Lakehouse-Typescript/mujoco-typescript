@@ -79,7 +79,9 @@ console.log(trace.time[i].toFixed(2), pose.length, drive.length) // 1.00 1 1
 
 Control row `i` drives the interval from observation `i` to `i + 1`. For an open-loop run, pass a flat array of `steps * nu` finite numbers in actuator order as `controls`.
 
-Use `trajectoryColumns(trace)` to copy all observations into equal-length arrays named `time`, `qpos0`, `qvel0`, `sensordata0` and so on. Pass the result directly to a data frame or regression routine. For model training, `trajectoryColumns(trace, { includeControls: true })` pairs each starting state with the controls applied during that interval, yielding 200 rows for this example.
+Use `trajectoryColumns(trace)` to copy all observations into equal-length `Float64Array` columns named `time`, `qpos0`, `qvel0`, `sensordata0` and so on. Pass the result to a data frame such as `new DataFrame(trajectoryColumns(trace))` from `pandas-typescript`.
+
+For model training, `trajectoryColumns(trace, { includeControls: true })` pairs each starting state with the controls applied during that interval. This example yields 200 rows with the drive in `ctrl0`, compared with 201 observations for the full trace.
 
 ## Run DeepMind’s engine
 
