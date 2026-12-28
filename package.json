@@ -6,7 +6,7 @@
     "type": "git",
     "url": "git+https://github.com/Lakehouse-Typescript/mujoco-typescript.git"
   },
-  "homepage": "https://github.com/Lakehouse-Typescript/mujoco-typescript",
+  "homepage": "https://github.com/Lakehouse-Typescript/mujoco-typescript#readme",
   "bugs": {
     "url": "https://github.com/Lakehouse-Typescript/mujoco-typescript/issues"
   },
@@ -42,6 +42,7 @@
     "LICENSE",
     "NOTICE",
     "FEATURES.md",
+    "GUIDE.md",
     "reference/README.md"
   ],
   "keywords": [

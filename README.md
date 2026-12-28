@@ -2,7 +2,7 @@
 
 Load MJCF models, simulate articulated bodies and inspect contact forces in Node.js or a browser. Use the native TypeScript engine or run [MuJoCo via WebAssembly](GUIDE.md#run-deepminds-engine) with the same control and rollout methods.
 
-Node.js 20+ · [Features](FEATURES.md) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
+Node.js 20+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/mujoco-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/mujoco-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
 
 ## Quick start
 
