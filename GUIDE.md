@@ -39,6 +39,26 @@ Use `trajectoryColumns(trace)` to copy all observations into equal-length `Float
 
 For model training, `trajectoryColumns(trace, { includeControls: true })` pairs each starting state with the controls applied during that interval. This example yields 200 rows with the drive in `ctrl0`, compared with 201 observations for the full trace.
 
+## Record selected columns
+
+Use `rolloutInto` to record directly into reusable `Float64Array` columns. This pendulum example passes seconds and radians to `eureqa-typescript` for a velocity estimate. The simulation also records angular velocity for comparison.
+
+```js
+import { rolloutInto } from "mujoco-typescript";
+import { differentiate, regressionMetrics } from "eureqa-typescript";
+
+const motion = {
+  time: new Float64Array(201),
+  qpos0: new Float64Array(201),
+  qvel0: new Float64Array(201),
+};
+rolloutInto(sim, motion, { steps: 200, frameSkip: 5 });
+const estimate = differentiate(motion.time, motion.qpos0);
+console.log(regressionMetrics(motion.qvel0, estimate).rmse);
+```
+
+Both engines return the same column object you supplied. Reuse it for another run or use disjoint views of one buffer for each trial. Each observation column includes the initial sample. Use `steps` entries for a control column such as `ctrl0`, one per interval.
+
 ## Run DeepMind’s engine
 
 Install the optional peer with `npm install @mujoco/mujoco`. Use this entry point for mesh assets, replicated mechanisms, flexible bodies, additional solvers, and binary MJB models. The [official bindings](https://github.com/google-deepmind/mujoco/blob/4.2.0/wasm/README.md) expose the underlying engine through `sim.module`. Browser bundlers should serve the accompanying `.wasm` asset.

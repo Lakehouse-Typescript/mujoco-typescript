@@ -55,12 +55,18 @@ export {
   mj_forward,
   mj_inverse,
 } from "./dynamics.js";
-export { Simulation, rollout, trajectoryColumns } from "./simulation.js";
+export {
+  Simulation,
+  rollout,
+  rolloutInto,
+  trajectoryColumns,
+} from "./simulation.js";
 export type {
   Simulator,
   SimulationState,
   Dimensions,
   RolloutOptions,
+  RolloutColumns,
   Trajectory,
   Jacobian,
   Target,

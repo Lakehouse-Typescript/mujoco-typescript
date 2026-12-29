@@ -172,7 +172,9 @@ export function trajectoryColumns(
   const samples = trace.time.length;
   if (!samples) throw new RangeError("Expected an initial observation");
   const rows = includeControls ? samples - 1 : samples;
-  const columns: Record<string, Float64Array> = { time: trace.time.slice(0, rows) };
+  const columns: Record<string, Float64Array> = {
+    time: trace.time.slice(0, rows),
+  };
   function extract(name: string, data: Float64Array, count: number) {
     if (data.length === 0) return;
     const width = data.length / count;
@@ -191,43 +193,166 @@ export function trajectoryColumns(
   return columns;
 }
 
-export function rollout<S extends Simulator>(
+interface Recorder<T> {
+  result: T;
+  sample(data: SimulationState, index: number): void;
+  control?(values: Float64Array, index: number): void;
+  sensors: boolean;
+}
+
+function record<S extends Simulator, T>(
   sim: S,
   options: RolloutOptions<S>,
-): Trajectory {
+  prepare: (steps: number, nu: number, inputs?: Float64Array) => Recorder<T>,
+): T {
   const n = count(options.steps),
     skip = count(options.frameSkip ?? 1, "frameSkip"),
     controls = options.controls;
   if (!skip) throw new RangeError("frameSkip must be positive");
-  const { nq, nv, nu, nsensordata } = sim.model;
-  const values = typeof controls === "function" ? undefined : controls;
-  if (values !== undefined) checkVector(values, n * nu, "controls");
-  const time = new Float64Array(n + 1),
-    qpos = new Float64Array((n + 1) * nq),
-    qvel = new Float64Array((n + 1) * nv),
-    ctrl =
-      values === undefined
-        ? new Float64Array(n * nu)
-        : Float64Array.from(values),
-    sensordata = new Float64Array((n + 1) * nsensordata);
+  const { nu } = sim.model;
+  let inputs: Float64Array | undefined;
+  if (controls !== undefined && typeof controls !== "function") {
+    checkVector(controls, n * nu, "controls");
+    inputs = Float64Array.from(controls);
+  }
+  const output = prepare(n, nu, inputs);
   const saved = options.preserve === false ? undefined : sim.state();
+  // Integration already updates time, qpos and qvel. Sensors and feedback
+  // need derived values at the new pose, as does a caller keeping the last state.
+  const forward = output.sensors || typeof controls === "function";
   try {
     for (let i = 0; i <= n; i++) {
-      sim.forward();
-      const d = sim.data;
-      time[i] = d.time;
-      qpos.set(d.qpos, i * nq);
-      qvel.set(d.qvel, i * nv);
-      sensordata.set(d.sensordata, i * nsensordata);
+      if (forward || (!saved && i === n)) sim.forward();
+      output.sample(sim.data, i);
       if (i === n) break;
-      if (values !== undefined)
-        sim.control(ctrl.subarray(i * nu, (i + 1) * nu));
+      if (inputs) sim.control(inputs.subarray(i * nu, (i + 1) * nu));
       else if (typeof controls === "function") sim.control(controls(sim, i));
-      ctrl.set(sim.data.ctrl, i * nu);
+      output.control?.(sim.data.ctrl, i);
       sim.step(skip);
     }
-    return { time, qpos, qvel, ctrl, sensordata };
+    return output.result;
   } finally {
     if (saved) sim.restore(saved);
   }
+}
+
+export function rollout<S extends Simulator>(
+  sim: S,
+  options: RolloutOptions<S>,
+): Trajectory {
+  return record(sim, options, (n, nu, inputs) => {
+    const { nq, nv, nsensordata } = sim.model;
+    const time = new Float64Array(n + 1),
+      qpos = new Float64Array((n + 1) * nq),
+      qvel = new Float64Array((n + 1) * nv),
+      ctrl = inputs ?? new Float64Array(n * nu),
+      sensordata = new Float64Array((n + 1) * nsensordata);
+    return {
+      result: { time, qpos, qvel, ctrl, sensordata },
+      sensors: true,
+      sample(d, i) {
+        time[i] = d.time;
+        qpos.set(d.qpos, i * nq);
+        qvel.set(d.qvel, i * nv);
+        sensordata.set(d.sensordata, i * nsensordata);
+      },
+      control(values, i) {
+        ctrl.set(values, i * nu);
+      },
+    };
+  });
+}
+
+type Field = Exclude<keyof SimulationState, "time">;
+export type RolloutColumns = Partial<
+  Record<"time" | `${Field}${number}`, Float64Array>
+>;
+
+interface Channel {
+  column: Float64Array;
+  component: number;
+}
+
+/** Record selected components in caller-owned columns. State columns have
+ * steps + 1 entries, and each control column has steps entries. */
+export function rolloutInto<S extends Simulator, C extends RolloutColumns>(
+  sim: S,
+  columns: C,
+  options: RolloutOptions<S>,
+): C {
+  return record(sim, options, (n, nu) => {
+    const { nq, nv, nsensordata } = sim.model;
+    const width = { qpos: nq, qvel: nv, ctrl: nu, sensordata: nsensordata };
+    const fields: Record<Field, Channel[]> = {
+      qpos: [],
+      qvel: [],
+      ctrl: [],
+      sensordata: [],
+    };
+    const buffers = new Map<ArrayBufferLike, Float64Array[]>();
+    let time: Float64Array | undefined;
+    for (const [name, column] of Object.entries(columns)) {
+      if (!(column instanceof Float64Array))
+        throw new TypeError(name + " requires a Float64Array");
+      let rows = n + 1;
+      if (name === "time") time = column;
+      else {
+        const match = /^(qpos|qvel|ctrl|sensordata)(0|[1-9][0-9]*)$/.exec(name);
+        if (!match) throw new RangeError("Unknown trajectory column: " + name);
+        const field = match[1] as Field,
+          component = Number(match[2]);
+        if (component >= width[field])
+          throw new RangeError("Invalid component: " + name);
+        if (field === "ctrl") rows = n;
+        fields[field].push({ column, component });
+      }
+      if (column.length !== rows)
+        throw new RangeError(name + " requires " + rows + " entries");
+      const group = buffers.get(column.buffer);
+      if (group) group.push(column);
+      else buffers.set(column.buffer, [column]);
+    }
+    if (!buffers.size)
+      throw new RangeError("Select at least one trajectory column");
+    const data = sim.data;
+    // Native data has separate backing stores for forces and derived values.
+    // The WASM fields are views into the same linear memory.
+    const live =
+      data instanceof MjData
+        ? Object.values(data)
+        : [data.qpos, data.qvel, data.ctrl, data.sensordata];
+    for (const value of live)
+      if (ArrayBuffer.isView(value) && buffers.has(value.buffer))
+        throw new RangeError(
+          "Use output storage separate from simulation data",
+        );
+    for (const group of buffers.values()) {
+      if (group.length < 2) continue;
+      group.sort((a, b) => a.byteOffset - b.byteOffset);
+      let end = 0;
+      for (const view of group) {
+        if (!view.byteLength) continue;
+        if (view.byteOffset < end)
+          throw new RangeError("Trajectory columns overlap");
+        end = view.byteOffset + view.byteLength;
+      }
+    }
+    const { qpos, qvel, sensordata, ctrl } = fields;
+    function write(channels: Channel[], values: Float64Array, i: number) {
+      for (const { column, component } of channels)
+        column[i] = values[component];
+    }
+    const recorder: Recorder<C> = {
+      result: columns,
+      sensors: sensordata.length > 0,
+      sample(d, i) {
+        if (time) time[i] = d.time;
+        if (qpos.length) write(qpos, d.qpos, i);
+        if (qvel.length) write(qvel, d.qvel, i);
+        if (sensordata.length) write(sensordata, d.sensordata, i);
+      },
+    };
+    if (ctrl.length) recorder.control = (values, i) => write(ctrl, values, i);
+    return recorder;
+  });
 }

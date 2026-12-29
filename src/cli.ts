@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { resolve } from "node:path";
@@ -15,7 +16,11 @@ const help = `Usage: mujoco-ts MODEL.xml [options]
   --ctrl X,Y,...         Constant actuator inputs
   --key NAME             Start from a named keyframe
   --asset NAME=PATH      Supply an include or WASM asset (repeatable)
-  --help                 Show this help
+  -h, --help             Show this help
+  --version              Print the package version
+
+Example:
+  mujoco-ts pendulum.xml --steps 100
 
 The WASM engine also accepts binary .mjb files. Output is a JSON snapshot.`;
 async function run() {
@@ -29,8 +34,13 @@ async function run() {
       key: { type: "string" },
       asset: { type: "string", multiple: true },
       help: { type: "boolean", short: "h" },
+      version: { type: "boolean" },
     },
   });
+  if (values.version)
+    return console.log(
+      createRequire(import.meta.url)("../package.json").version,
+    );
   if (values.help) {
     console.log(help);
     return;
@@ -119,6 +129,14 @@ run().catch((error: unknown) => {
     message += "\nFor extended MJCF support, try --engine wasm.";
   if (message.includes("Cannot find package '@mujoco/mujoco'"))
     message = "Install @mujoco/mujoco to use --engine wasm.";
+  if (
+    error instanceof Error &&
+    "code" in error &&
+    error.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION"
+  )
+    message =
+      message.split(". To specify a positional argument")[0] +
+      "\nRun mujoco-ts --help for usage.";
   console.error("mujoco-ts: " + message);
   process.exitCode = 1;
 });

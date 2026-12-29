@@ -47,6 +47,8 @@ All matrices use row-major storage. Positions use metres, time uses seconds, ang
 | `sensordata` | `(steps + 1) × nsensordata` |
 | `ctrl` | `steps × nu` |
 
+`rolloutInto(sim, columns, options)` accepts the same options and writes selected components directly into caller-owned `Float64Array` views. Use `time` or zero-based component names such as `qpos2`, `qvel2`, `sensordata0` and `ctrl0`. Each control column has `steps` entries and each observation column has `steps + 1`. Give every column a distinct region of storage separate from the simulation. Sensor columns and feedback callbacks trigger a forward evaluation at each sample. Position, velocity and time come directly from the integrator.
+
 For linearization, let `nx = 2 * nv + na` and `ns = nsensordata`. The matrices have shapes `A[nx,nx]`, `B[nx,nu]`, `C[ns,nx]`, and `D[ns,nu]`. Position perturbations use velocity coordinates. At control bounds the derivative uses an available one-sided perturbation. Sensor derivatives follow MuJoCo’s stage reuse, including position-stage sampling of `e_kinetic` during velocity perturbations.
 
 ### Native model support
