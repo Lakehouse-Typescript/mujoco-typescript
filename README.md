@@ -2,7 +2,7 @@
 
 Simulate a pendulum, a falling ball or a humanoid and measure contact forces in Node.js or a browser. Load an MJCF model in TypeScript or [MuJoCo via WebAssembly](GUIDE.md#run-deepminds-engine). Both engines share the same control and rollout methods.
 
-Node.js 20+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/mujoco-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/mujoco-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
+Node.js 20+ · [Quick start](#quick-start) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/mujoco-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/mujoco-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
 
 ## Quick start
 
@@ -50,5 +50,11 @@ console.log(sim.contacts()[0].force[0].toFixed(2)); // 9.81
 ```
 
 `step(n)` advances the simulation by `n` time steps. Call `forward()` to update geometry, sensor readings and contacts at that instant. The native engine ships as a standalone ES module with zero runtime dependencies.
+
+## Command line
+
+After `npm run build`, use `node dist/cli.js --help` for options or `node dist/cli.js --version` to check the version. The installed command is `mujoco-ts`.
+
+Run `node dist/cli.js examples/pendulum.xml --steps 100` to print the state after 100 integration steps. Compare it with the same command at `--steps 0` to see the initial state.
 
 [Feedback controller](GUIDE.md#run-a-feedback-controller) · [CLI](GUIDE.md#command-line) · [Reference checks](reference/README.md)
