@@ -67,7 +67,10 @@
     "build:plugins": "node scripts/build-plugins.mjs",
     "reference:gallery": "npm run build && node reference/gallery.mjs",
     "reference:sweep": "npm run build && node reference/sweep.mjs",
-    "viewer:offline": "npm run build && node scripts/offline-viewer.mjs"
+    "viewer:offline": "npm run build && node scripts/offline-viewer.mjs",
+    "lint": "node scripts/lint.mjs",
+    "lint:folders": "node scripts/lint.mjs --folders",
+    "lint:code": "oxlint . --disable-nested-config --format unix"
   },
   "peerDependencies": {
     "@mujoco/mujoco": ">=4.2"
@@ -81,6 +84,7 @@
     "@mujoco/mujoco": ">=4.2",
     "@types/node": ">=20",
     "esbuild": ">=0.21",
+    "oxlint": ">=1.95.0",
     "prettier": ">=3",
     "typescript": ">=5.9"
   }

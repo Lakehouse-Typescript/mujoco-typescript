@@ -18,13 +18,7 @@ import {
   zero,
 } from "./math.js";
 import { inferMass, principal, primitive } from "./inertia.js";
-import {
-  MjModel,
-  type Body,
-  type Geometry,
-  type Sensor,
-  type Pose,
-} from "./model.js";
+import { MjModel, type Body, type Geometry, type Pose } from "./model.js";
 import {
   attributes,
   bool,
@@ -41,54 +35,8 @@ import {
   type Element,
 } from "./xml.js";
 import { setConstants } from "./kinematics.js";
-
-const orient = "quat axisangle euler xyaxes zaxis";
-const common = "name class group user";
-const poseKeys = "pos " + orient;
-const solver = (a: Attrs, suffix = "") => ({
-  solref: values(a["solref" + suffix], [0.02, 1]),
-  solimp: values(a["solimp" + suffix], [0.9, 0.95, 0.001, 0.5, 2], true),
-});
-function range(a: Attrs, prefix: string, auto: boolean, factor = 1) {
-  const r = a[prefix + "range"],
-    limited = a[prefix + "limited"];
-  if (r !== undefined && !auto && (limited === undefined || limited === "auto"))
-    throw new ModelError("Specify limited when autolimits is disabled");
-  if (!bool(limited, r !== undefined && auto)) return null;
-  const v = values(r, [0, 0]).map((x) => x * factor);
-  if (v[0] >= v[1])
-    throw new ModelError("Limited range needs a lower and an upper bound");
-  return v;
-}
-function defaults(root: Element) {
-  type Class = Map<string, Attrs>;
-  const classes = new Map<string, Class>([["main", new Map()]]);
-  function visit(node: Element, parent: Class, top: boolean) {
-    const name = node.attrs.class ?? (top ? "main" : "");
-    if (!name || (!top && classes.has(name)))
-      throw new ModelError("Expected a unique default class", node);
-    const set = new Map(parent);
-    for (const e of node.children)
-      if (e.tag !== "default")
-        set.set(e.tag, { ...set.get(e.tag), ...e.attrs });
-    classes.set(name, set);
-    for (const e of node.children)
-      if (e.tag === "default") visit(e, set, false);
-  }
-  for (const e of root.children)
-    if (e.tag === "default") visit(e, classes.get("main")!, true);
-  return (node: Element, inherited: string, keys: string) => {
-    const name = node.attrs.class ?? inherited,
-      def = classes.get(name);
-    if (!def) throw new ModelError(`Unknown default class '${name}'`, node);
-    const inheritedAttrs = { ...def.get(node.tag) };
-    if (orient.split(" ").some((k) => k in node.attrs))
-      for (const key of orient.split(" ")) delete inheritedAttrs[key];
-    const attrs = { ...inheritedAttrs, ...node.attrs };
-    attributes({ ...node, attrs }, common + " " + keys);
-    return attrs;
-  };
-}
+import { addSensor } from "./sensors.js";
+import { defaults, orient, poseKeys, range, solver } from "./attributes.js";
 
 export function compile(xml: string, options: ModelOptions = {}): MjModel {
   const root = parseXML(xml, options.assets),
@@ -557,92 +505,4 @@ export function compile(xml: string, options: ModelOptions = {}): MjModel {
   }
   setConstants(m);
   return m;
-}
-
-function addSensor(m: MjModel, e: Element) {
-  children(e, "");
-  const a = e.attrs,
-    type = e.tag;
-  let objtype: Sensor["objtype"],
-    dim = 1,
-    id = -1;
-  const frame = /^frame(pos|quat|[xyz]axis|linvel|angvel|linacc|angacc)$/.test(
-    type,
-  );
-  if (frame) {
-    objtype = choice(a.objtype ?? "", ["body", "xbody", "geom", "site"]);
-    dim = type === "framequat" ? 4 : 3;
-  } else if (
-    [
-      "jointpos",
-      "jointvel",
-      "jointactuatorfrc",
-      "ballquat",
-      "ballangvel",
-    ].includes(type)
-  ) {
-    objtype = "joint";
-    dim = type === "ballquat" ? 4 : type === "ballangvel" ? 3 : 1;
-    if (
-      m.joint(a.joint).type === "ball"
-        ? dim === 1
-        : dim > 1 || m.joint(a.joint).type === "free"
-    )
-      throw new ModelError("Sensor and joint type mismatch", e);
-  } else if (["actuatorpos", "actuatorvel", "actuatorfrc"].includes(type))
-    objtype = "actuator";
-  else if (type === "tendonpos" || type === "tendonvel") objtype = "tendon";
-  else if (["gyro", "accelerometer", "velocimeter"].includes(type)) {
-    objtype = "site";
-    dim = 3;
-  } else if (["subtreecom", "subtreelinvel", "subtreeangmom"].includes(type)) {
-    objtype = "body";
-    dim = 3;
-  } else if (type === "e_potential" || type === "e_kinetic") objtype = "energy";
-  else if (type === "clock") objtype = "clock";
-  else throw new ModelError("Unsupported sensor", e);
-  attributes(
-    e,
-    "name cutoff user " +
-      (frame
-        ? "objtype objname" + (type.endsWith("acc") ? "" : " reftype refname")
-        : objtype === "clock" || objtype === "energy"
-          ? ""
-          : objtype),
-  );
-  if (objtype !== "clock" && objtype !== "energy")
-    id = m.id(
-      objtype === "xbody" ? "body" : objtype,
-      frame ? a.objname : a[objtype],
-    );
-  if (!!a.reftype !== !!a.refname)
-    throw new ModelError("Specify reftype and refname together", e);
-  const ref = a.reftype
-    ? choice(a.reftype, ["body", "xbody", "geom", "site"] as const)
-    : null;
-  m.sensors.push({
-    ...m.register("sensor", a.name),
-    ...(ref
-      ? {
-          reference: {
-            type: ref,
-            id: m.id(ref === "xbody" ? "body" : ref, a.refname),
-          },
-        }
-      : {}),
-    stage:
-      /(frc|acc)$/.test(type) || type === "accelerometer"
-        ? "acceleration"
-        : /vel$/.test(type) ||
-            ["gyro", "velocimeter", "subtreeangmom"].includes(type)
-          ? "velocity"
-          : "position",
-    type,
-    objtype,
-    objid: id,
-    dim,
-    adr: m.nsensordata,
-    cutoff: positive(num(a.cutoff), "cutoff", true),
-  });
-  m.nsensordata += dim;
 }
