@@ -17,7 +17,7 @@ const help = `Usage: mujoco-ts MODEL.xml [options]
   --key NAME             Start from a named keyframe
   --asset NAME=PATH      Supply an include or WASM asset (repeatable)
   -h, --help             Show this help
-  --version              Print the package version
+  --version              Print the installed version
 
 Example:
   mujoco-ts pendulum.xml --steps 100

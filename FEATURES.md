@@ -1,5 +1,7 @@
 # Simulation API
 
+[Project overview](README.md) · [Quick start](README.md#quick-start) · [CLI](README.md#command-line) · [Guide](GUIDE.md)
+
 ## Choose an engine
 
 | Capability | Native TypeScript | DeepMind WebAssembly |

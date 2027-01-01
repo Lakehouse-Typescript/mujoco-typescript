@@ -1,5 +1,7 @@
 # Comparing results with MuJoCo
 
+[Project overview](../README.md) · [Quick start](../README.md#quick-start) · [CLI](../README.md#command-line) · [Features](../FEATURES.md) · [Guide](../GUIDE.md)
+
 Run these checks locally from the source checkout. The recorded examples and the large gallery answer different questions. The examples measure numerical agreement at several points in a trajectory. The gallery checks the range of models the WebAssembly engine can compile and step.
 
 ## Recorded trajectories

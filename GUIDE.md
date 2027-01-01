@@ -1,6 +1,8 @@
 # MuJoCo controllers, WebAssembly and CLI
 
-[Quick start](README.md) · [Run a feedback controller](#run-a-feedback-controller) · [Run DeepMind’s engine](#run-deepminds-engine) · [Command line](#command-line)
+[Project overview](README.md) · [Quick start](README.md#quick-start) · [CLI](README.md#command-line) · [Features](FEATURES.md)
+
+[Run a feedback controller](#run-a-feedback-controller) · [Run DeepMind’s engine](#run-deepminds-engine) · [Command line](#command-line)
 
 ## Run a feedback controller
 
