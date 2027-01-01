@@ -60,6 +60,7 @@ export {
   rollout,
   rolloutInto,
   trajectoryColumns,
+  type RolloutField,
 } from "./simulation.js";
 export type {
   Simulator,

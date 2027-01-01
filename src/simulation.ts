@@ -356,3 +356,5 @@ export function rolloutInto<S extends Simulator, C extends RolloutColumns>(
     return recorder;
   });
 }
+
+export type { Field as RolloutField };

@@ -2,7 +2,7 @@
 
 Simulate a pendulum, a falling ball or a humanoid and measure contact forces in Node.js or a browser. Load an MJCF model in TypeScript or [MuJoCo via WebAssembly](GUIDE.md#run-deepminds-engine). Both engines share the same control and rollout methods.
 
-Node.js 20+ · [Quick start](#quick-start) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/mujoco-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/mujoco-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
+Node.js 20+ · [Quick start](#quick-start) · [Install from source](#install-from-source) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/mujoco-typescript/blob/main/FEATURES.md) · [Guide](https://github.com/Lakehouse-Typescript/mujoco-typescript/blob/main/GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
 
 ## Quick start
 
@@ -25,7 +25,7 @@ Run `npm run viewer` and open the local URL it prints.
 
 For offline use, run `npm run viewer:offline` and open `build/viewer.html` directly.
 
-To use the package elsewhere, run `npm pack` here, then `npm install /path/to/mujoco-typescript-0.1.0.tgz` in your app.
+[Install from source](#install-from-source) to use this checkout in another project.
 
 ## Simulate a falling ball
 
@@ -58,3 +58,15 @@ After `npm run build`, use `node dist/cli.js --help` for options or `node dist/c
 Run `node dist/cli.js examples/pendulum.xml --steps 100` to print the state after 100 integration steps. Compare it with the same command at `--steps 0` to see the initial state.
 
 [Feedback controller](GUIDE.md#run-a-feedback-controller) · [CLI](GUIDE.md#command-line) · [Reference checks](reference/README.md)
+
+## Install from source
+
+From the repository root, install this checkout in a temporary project. The last command prints the version of the installed `mujoco-ts` CLI.
+
+```sh
+npm install
+app=$(mktemp -d)
+npm pack --silent --pack-destination "$app"
+npm --prefix "$app" install "$app"/*.tgz
+"$app/node_modules/.bin/mujoco-ts" --version
+```
