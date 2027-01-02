@@ -1,4 +1,5 @@
-import { MjModel, type Sensor } from "./model.js";
+import type { MjModel } from "./model.js";
+import type { Sensor } from "./model-types.js";
 import {
   attributes,
   children,

@@ -1,4 +1,4 @@
-# MuJoCo TypeScript
+# MuJoCo TypeScript - Simulate rigid bodies and contact forces from MJCF
 
 Simulate a pendulum, a falling ball or a humanoid and measure contact forces in Node.js or a browser. Load an MJCF model in TypeScript or [MuJoCo via WebAssembly](GUIDE.md#run-deepminds-engine). Both engines share the same control and rollout methods.
 

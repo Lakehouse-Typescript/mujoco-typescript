@@ -18,7 +18,8 @@ import {
   zero,
 } from "./math.js";
 import { inferMass, principal, primitive } from "./inertia.js";
-import { MjModel, type Body, type Geometry, type Pose } from "./model.js";
+import type { MjModel } from "./model.js";
+import type { Body, Geometry, Pose } from "./model-types.js";
 import {
   attributes,
   bool,
@@ -38,9 +39,8 @@ import { setConstants } from "./kinematics.js";
 import { addSensor } from "./sensors.js";
 import { defaults, orient, poseKeys, range, solver } from "./attributes.js";
 
-export function compile(xml: string, options: ModelOptions = {}): MjModel {
-  const root = parseXML(xml, options.assets),
-    m = new MjModel();
+export function compile(m: MjModel, xml: string, options: ModelOptions = {}): MjModel {
+  const root = parseXML(xml, options.assets);
   attributes(root, "model");
   children(
     root,
